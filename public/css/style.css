@@ -13,7 +13,6 @@
   --font-display: "Bodoni Moda", "Times New Roman", serif;
   --font-sans: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  /* --- Адаптивная шкала (clamp): плавно от 425px до больших мониторов --- */
   --container: clamp(1320px, 88vw, 1560px);
   --pad: clamp(16px, 3.4vw, 24px);
 

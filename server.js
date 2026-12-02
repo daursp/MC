@@ -1,8 +1,16 @@
 const path = require('node:path');
 const fs = require('node:fs');
+
+try {
+  process.loadEnvFile(path.join(__dirname, '.env'));
+} catch (err) {
+  if (err.code !== 'ENOENT') console.warn('Не удалось прочитать .env:', err.message);
+}
+
 const express = require('express');
 
 const db = require('./dzen.db');
+const telegram = require('./telegram');
 const { seedIfEmpty } = require('./seed');
 
 seedIfEmpty();
@@ -146,7 +154,7 @@ function validateBooking(body = {}) {
   return { errors, value: { name, phone, serviceId, comment } };
 }
 
-app.post('/api/bookings', (req, res) => {
+app.post('/api/bookings', async (req, res) => {
   const { errors, value } = validateBooking(req.body);
 
   if (Object.keys(errors).length) {
@@ -156,12 +164,28 @@ app.post('/api/bookings', (req, res) => {
     });
   }
 
-  db.prepare('INSERT INTO bookings (name, phone, service_id, comment) VALUES (?, ?, ?, ?)').run(
+  const result = db.prepare('INSERT INTO bookings (name, phone, service_id, comment) VALUES (?, ?, ?, ?)').run(
     value.name,
     value.phone,
     value.serviceId,
     value.comment
   );
+
+  const service = value.serviceId
+    ? db.prepare('SELECT title FROM services WHERE id = ?').get(value.serviceId)
+    : null;
+
+  try {
+    await telegram.notifyBooking({
+      id: Number(result.lastInsertRowid),
+      name: value.name,
+      phone: value.phone,
+      serviceTitle: service ? service.title : '',
+      comment: value.comment,
+    });
+  } catch (err) {
+    console.error(`[telegram] Не удалось отправить заявку №${result.lastInsertRowid}:`, err.message);
+  }
 
   res.status(201).json({ ok: true, message: 'Спасибо! Мы свяжемся с вами в течение дня.' });
 });
@@ -170,4 +194,13 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Такого адр
 
 app.listen(PORT, () => {
   console.log(`Мягкая сила запущен: http://localhost:${PORT}`);
+
+  if (telegram.isConfigured()) {
+    console.log(`Уведомления о заявках: Telegram ${process.env.TELEGRAM_CHAT_ID}`);
+  } else {
+    console.warn(
+      'ВНИМАНИЕ: Telegram не настроен. Заявки сохраняются в базе, но уведомления не отправляются. ' +
+        'Заполните TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID в .env'
+    );
+  }
 });

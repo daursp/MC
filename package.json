@@ -9,8 +9,7 @@
     "start:proxy": "node --use-env-proxy server.js",
     "dev": "node --watch server.js",
     "seed": "node seed.js",
-    "telegram:test": "node scripts/telegram-test.js",
-    "telegram:test:proxy": "node --use-env-proxy scripts/telegram-test.js"
+    "telegram:test": "node scripts/telegram-test.js"
   },
   "keywords": [
     "yoga",
@@ -25,5 +24,6 @@
   },
   "dependencies": {
     "express": "^4.22.3"
-  }
+  },
+  "devDependencies": {}
 }
